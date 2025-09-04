@@ -1,0 +1,11 @@
+flask
+flask-cors
+flask-limiter           # rate limiting
+sqlalchemy>=2.0
+pymysql
+python-dotenv
+pyjwt
+argon2-cffi             # strong password hashing (Argon2id)
+alembic
+requests
+streamlit
