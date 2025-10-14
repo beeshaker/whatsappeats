@@ -3,13 +3,14 @@ import requests
 from utils_auth import set_session, logout, current_user
 from page_header import inject_base_css, render_hero
 
+
 def render_login():
     st.set_page_config(page_title="Login — WhatsApp Eats")
 
     inject_base_css()
     API = st.secrets.get("API_BASE", "http://localhost:8000")
 
-    # ---- Quick theme polish (pure CSS, no external assets)
+    # ---- Quick theme polish (pure CSS)
     st.markdown("""
         <style>
         .stApp {
@@ -29,7 +30,6 @@ def render_login():
             letter-spacing: .14em; margin-bottom: .25rem;
         }
         .sub { color: #475569; margin-top: .35rem; margin-bottom: 0; }
-        .hint { color: #6b7280; font-size: .9rem; }
         .footer { color: #6b7280; font-size: .78rem; text-align: center; margin-top: 14px; }
         </style>
     """, unsafe_allow_html=True)
@@ -45,20 +45,7 @@ def render_login():
 
     st.write("")  # spacer
 
-    # ---- Already logged in
-    u = current_user()
-    if u:
-        with st.container():
-            st.success(f"Logged in as **{u['email']}** ({u['role']}) — Restaurant **#{u['restaurant_id']}**")
-            cols = st.columns([1, 1])
-            with cols[0]:
-                if st.button("🔄 Log out"):
-                    logout()
-            with cols[1]:
-                st.button("📦 Go to Orders", use_container_width=True)
-        return
-
-    # ---- Login card (username + password + restaurant)
+    # ---- Login card
     with st.container():
         st.markdown('<div class="card">', unsafe_allow_html=True)
 
@@ -79,7 +66,6 @@ def render_login():
                         timeout=10
                     )
                     if not r.ok:
-                        # Try to show API's error key if present
                         try:
                             msg = r.json().get("error", "login_failed")
                         except Exception:
@@ -87,7 +73,6 @@ def render_login():
                         st.error(msg)
                     else:
                         data = r.json()
-                        # Persist user + tokens in session (utils_auth handles structure)
                         set_session(
                             user=data["user"],
                             access_token=data["access_token"],
@@ -97,6 +82,44 @@ def render_login():
                         st.rerun()
                 except Exception as e:
                     st.error(f"Login failed: {e}")
+
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    # ---- Reset password (no checks, no login required)
+    st.write("### 🔑 Reset Password (DEV MODE)")
+    with st.container():
+        st.markdown('<div class="card">', unsafe_allow_html=True)
+
+        with st.form("reset_form"):
+            reset_username = st.text_input("Username to reset", placeholder="Enter username")
+            new_password = st.text_input("New Password", type="password", placeholder="Enter new password")
+            reset_restaurant_id = st.number_input("Restaurant ID", value=1, min_value=1, step=1)
+            reset_submit = st.form_submit_button("Reset Password", use_container_width=True)
+
+        if reset_submit:
+            if not reset_username or not new_password:
+                st.error("Please provide both username and new password.")
+            else:
+                try:
+                    r = requests.post(
+                        f"{API}/v1/admin/reset_password_dev",
+                        json={
+                            "username": reset_username.strip().lower(),
+                            "new_password": new_password,
+                            "restaurant_id": int(reset_restaurant_id),
+                        },
+                        timeout=10
+                    )
+                    if r.ok:
+                        st.success("✅ Password reset successfully.")
+                    else:
+                        try:
+                            msg = r.json().get("error", f"reset_failed ({r.status_code})")
+                        except Exception:
+                            msg = f"reset_failed ({r.status_code})"
+                        st.error(msg)
+                except Exception as e:
+                    st.error(f"Reset failed: {e}")
 
         st.markdown('</div>', unsafe_allow_html=True)
 
